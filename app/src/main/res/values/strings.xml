@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TV 开发者模式</string>
+    <string name="title">TV 开发者模式助手</string>
+    <string name="btn_open_about">打开关于设备（版本号）</string>
+    <string name="btn_open_settings">打开系统设置</string>
+    <string name="btn_accessibility">打开无障碍设置（开自动点击）</string>
+    <string name="status_idle">先开启无障碍服务，再点“打开关于设备”</string>
+    <string name="status_about_opened">已打开关于设备，等待自动点击</string>
+    <string name="status_settings_opened">已打开系统设置</string>
+    <string name="status_acc_hint">在无障碍页面里找到“自动点击版本号”并开启</string>
+    <string name="status_failed">打不开目标页面，系统可能没有这个入口</string>
+    <string name="acc_label">自动点击版本号</string>
+    <string name="acc_desc">在“关于设备”页面自动连续点击“版本号 / Build number”7 次，用于开启 Android TV 开发者选项。</string>
+    <string name="acc_connected">自动点击版本号服务已启动</string>
+    <string name="click_progress">已点击版本号 %1$d/%2$d</string>
+    <string name="dev_enabled">开发者选项已开启</string>
+    <string name="dev_unknown">已点满 7 次，请确认是否出现开发者选项</string>
+</resources>
