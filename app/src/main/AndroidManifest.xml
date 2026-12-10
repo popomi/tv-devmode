@@ -34,7 +34,7 @@
         android:banner="@drawable/tv_banner"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@android:style/Theme.DeviceDefault.Dark.NoActionBar"
+        android:theme="@style/AppTheme"
         tools:ignore="UnusedAttribute">
 
         <activity
