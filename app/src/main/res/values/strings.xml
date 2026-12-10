@@ -2,18 +2,27 @@
 <resources>
     <string name="app_name">TV 开发者模式</string>
     <string name="title">TV 开发者模式助手</string>
-    <string name="btn_open_about">打开关于设备（版本号）</string>
-    <string name="btn_open_settings">打开系统设置</string>
-    <string name="btn_accessibility">打开无障碍设置（开自动点击）</string>
-    <string name="status_idle">先开启无障碍服务，再点“打开关于设备”</string>
-    <string name="status_about_opened">已打开关于设备，等待自动点击</string>
+    <string name="btn_accessibility">1. 打开无障碍设置（开启自动点击）</string>
+    <string name="btn_open_about">2. 打开关于设备（自动点版本号）</string>
+    <string name="btn_open_dev">3. 打开开发者选项（开启后直达）</string>
+    <string name="btn_open_settings">4. 打开系统设置</string>
+    <string name="state_checking">正在检测无障碍与开发者模式状态...</string>
+    <string name="state_summary_fmt">无障碍服务：%1$s  |  开发者选项：%2$s</string>
+    <string name="state_on">已开启</string>
+    <string name="state_off">未开启</string>
+    <string name="status_idle">先点 1 开启无障碍服务，再点 2 进入关于设备</string>
+    <string name="status_about_opened">已打开关于设备，等待自动查找并连点版本号</string>
+    <string name="status_dev_opened">已打开开发者选项</string>
     <string name="status_settings_opened">已打开系统设置</string>
-    <string name="status_acc_hint">在无障碍页面里找到“自动点击版本号”并开启</string>
-    <string name="status_failed">打不开目标页面，系统可能没有这个入口</string>
+    <string name="status_acc_hint">请在无障碍设置中找到“自动点击版本号”并开启</string>
+    <string name="status_acc_fallback_hint">未找到系统无障碍快捷入口，请点“打开系统设置”手动进入</string>
+    <string name="status_dev_not_ready">打不开开发者选项，请先完成第 1、2 步开启开发者模式</string>
+    <string name="status_failed">打不开目标页面，系统可能定制或隐藏了该入口</string>
     <string name="acc_label">自动点击版本号</string>
-    <string name="acc_desc">在“关于设备”页面自动连续点击“版本号 / Build number”7 次，用于开启 Android TV 开发者选项。</string>
+    <string name="acc_desc">在“关于设备”页面自动连续点击“版本号 / Build number”7 次，用于开启 Android TV 开发者选项（兼容 Android 4.1 及以上）。</string>
     <string name="acc_connected">自动点击版本号服务已启动</string>
     <string name="click_progress">已点击版本号 %1$d/%2$d</string>
     <string name="dev_enabled">开发者选项已开启</string>
+    <string name="dev_already_enabled">开发者选项已经处于开启状态</string>
     <string name="dev_unknown">已点满 7 次，请确认是否出现开发者选项</string>
 </resources>
