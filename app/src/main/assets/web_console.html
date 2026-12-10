@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>TV DevMode 局域网调试台（长虹 / Android TV）</title>
+<style>
+  :root {
+    --bg: #0b1120; --card: #111827; --card2: #1e293b; --line: #334155;
+    --text: #f1f5f9; --muted: #94a3b8; --blue: #2563eb; --cyan: #38bdf8;
+    --green: #22c55e; --amber: #f59e0b; --red: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 18px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: 19px; color: #fff; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .pin-box { display: flex; gap: 8px; align-items: center; }
+  input, select, textarea { background: #0f172a; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--cyan); }
+  button { background: var(--blue); color: #fff; border: 0; border-radius: 8px; padding: 8px 13px; font-size: 13px; cursor: pointer; font-weight: 600; }
+  button:hover { filter: brightness(1.12); }
+  button.sec { background: var(--card2); border: 1px solid var(--line); }
+  button.warn { background: #b45309; }
+  button.ok { background: #15803d; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 15px; color: var(--cyan); display: flex; align-items: center; justify-content: space-between; }
+  .kv { display: grid; grid-template-columns: 145px 1fr; gap: 6px 10px; font-size: 13px; }
+  .kv .k { color: var(--muted); }
+  .kv .v { word-break: break-all; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .b-ok { background: rgba(34,197,94,0.18); color: #86efac; }
+  .b-warn { background: rgba(245,158,11,0.2); color: #fcd34d; }
+  .b-err { background: rgba(239,68,68,0.22); color: #fca5a5; }
+  .alert { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.45); color: #fecaca; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 12px; }
+  .tip { background: rgba(56,189,248,0.1); border: 1px solid rgba(56,189,248,0.35); color: #bae6fd; border-radius: 8px; padding: 10px 12px; font-size: 12.5px; margin-bottom: 12px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .term-out { background: #020617; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font-family: Consolas, Menlo, monospace; font-size: 12.5px; color: #e2e8f0; min-height: 200px; max-height: 420px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+  .cmd-bar { display: flex; gap: 8px; margin-bottom: 10px; }
+  .cmd-bar input { flex: 1; font-family: Consolas, Menlo, monospace; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #1e293b; }
+  th { color: var(--muted); font-weight: 600; }
+  td.mono { font-family: Consolas, Menlo, monospace; word-break: break-all; }
+  .small-btn { padding: 4px 8px; font-size: 12px; }
+  .flex-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>TV DevMode 局域网调试台</h1>
+      <div class="sub">融合长虹 / Android TV 实战经验（远程 Shell、adbb 探测、ChSystemService 换桌面辅助、services.jar / framework-res.apk 一键提取）</div>
+    </div>
+    <div class="pin-box">
+      <label for="pinInput" class="sub">电视 PIN：</label>
+      <input id="pinInput" type="text" maxlength="8" placeholder="4位PIN" style="width:96px;text-align:center;font-weight:700;" />
+      <button onclick="savePinAndLoad()">连接 / 刷新</button>
+    </div>
+  </header>
+
+  <div id="authNotice" class="tip" style="display:none;"></div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>
+        <span>一、本机固件与长虹特征体检</span>
+        <span class="btn-row" style="margin:0;">
+          <button class="small-btn sec" onclick="loadAudit()">刷新</button>
+          <button class="small-btn ok" onclick="downloadReport()">下载体检报告 .txt</button>
+          <button class="small-btn" onclick="downloadBundle()">一键打包样本 .zip</button>
+        </span>
+      </h2>
+      <div id="sysUiWarning" class="alert" style="display:none;"></div>
+      <div id="auditKv" class="kv"><div class="k">状态</div><div class="v">请输入电视屏幕上的 4 位 PIN 点击连接</div></div>
+    </div>
+
+    <div class="card">
+      <h2><span>二、快捷诊断与通道探测</span></h2>
+      <div class="btn-row">
+        <button onclick="startAdbb()">1. 拉起隐藏 ADB (setprop ctl.start adbb)</button>
+        <button class="sec" onclick="runPreset('setprop service.adb.tcp.port 5555; setprop ctl.start adbd; getprop init.svc.adbd; getprop init.svc.adbb')">尝试标准 adbd (5555)</button>
+      </div>
+      <div class="btn-row">
+        <button class="sec" onclick="runPreset('service list | grep -iE \"ch|changhong|system|adb|update\"')">查长虹/系统服务</button>
+        <button class="sec" onclick="runPreset('grep -rnE \"service |adbb|adbd|updater|changhong|ChSystem\" /init*.rc /etc/init /system/etc/init /vendor/etc/init 2>/dev/null | head -n 150')">扫 init*.rc 提权/服务线索</button>
+        <button class="sec" onclick="runPreset('ls -la /system/bin/*update* /vendor/bin/*update* /system/bin/adbb /vendor/bin/adbb 2>/dev/null')">查 updater / adbb 二进制</button>
+        <button class="sec" onclick="runPreset('getprop | grep -iE \"launcher|hotel|adb|changhong|security_patch|board\"')">查关键属性 getprop</button>
+      </div>
+      <div class="btn-row">
+        <button class="sec" onclick="openTv('accessibility')">电视打开无障碍</button>
+        <button class="sec" onclick="openTv('about')">电视打开关于设备</button>
+        <button class="sec" onclick="openTv('dev')">电视打开开发者选项</button>
+        <button class="sec" onclick="openTv('settings')">电视打开原生设置</button>
+      </div>
+      <hr style="border:0;border-top:1px solid #1e293b;margin:12px 0;" />
+      <h2 style="margin-bottom:8px;"><span>三、长虹免 Root 换桌面助手（ChSystemService）</span></h2>
+      <div class="alert">
+        <b>避坑提醒（V2EX #92）：</b>千万不要强行禁用或卸载自带桌面 CHLauncher（绑定 HDMI 信源切换与音画设置，易卡标变砖）。不同固件 <code>IChSystemService</code> 的方法号/参数顺序可能不同，<b>请先下载本机 <code>services.jar</code> 交给 AI 核对签名后再执行！</b>
+      </div>
+      <div class="flex-row">
+        <select id="launcherProp">
+          <option value="persist.sys.default_launcher">persist.sys.default_launcher</option>
+          <option value="persist.sys.hotel.HomePackageName">persist.sys.hotel.HomePackageName</option>
+        </select>
+        <input id="launcherPkg" type="text" value="com.oversea.aslauncher" placeholder="目标桌面包名" style="flex:1;min-width:190px;" />
+        <input id="chMethodCode" type="number" value="3" title="service call 方法号" style="width:74px;" />
+      </div>
+      <div class="btn-row">
+        <button class="warn" onclick="fillLauncherCmd(false)">生成设置命令到终端</button>
+        <button class="sec" onclick="fillLauncherCmd(true)">生成恢复原值命令</button>
+        <button class="sec" onclick="runPreset('getprop persist.sys.default_launcher; getprop persist.sys.hotel.HomePackageName; service check ChSystemService')">核对当前属性与服务</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px;">
+    <h2>
+      <span>四、交互式局域网 Shell 终端（↑↓ 翻历史命令）</span>
+      <span id="execMeta" class="sub">就绪</span>
+    </h2>
+    <div class="cmd-bar">
+      <input id="cmdInput" type="text" placeholder="输入电视本地 Shell 命令，如：getprop ro.board.platform 或 ls -la /system/framework" />
+      <select id="timeoutSel" style="width:92px;">
+        <option value="10000">10 秒</option>
+        <option value="20000" selected>20 秒</option>
+        <option value="60000">60 秒</option>
+      </select>
+      <button onclick="runCmd()">执行</button>
+      <button class="sec" onclick="document.getElementById('termOut').textContent=''">清屏</button>
+    </div>
+    <div id="termOut" class="term-out">等待命令执行...</div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>
+        <span>五、关键系统样本一键提取（拖回电脑交给 AI 审计）</span>
+        <span id="keyFilesCount" class="sub"></span>
+      </h2>
+      <div class="tip">包含本机自动发现的 <code>services.jar</code>、<code>odex/vdex</code>、<code>framework-res.apk</code>、<code>init*.rc</code>、<code>updater</code> 与长虹/设置/升级内置 APK。</div>
+      <div style="max-height:360px;overflow:auto;">
+        <table>
+          <thead><tr><th>文件路径</th><th>大小</th><th>操作</th></tr></thead>
+          <tbody id="keyFilesBody"><tr><td colspan="3" class="sub">连接后自动加载</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span>六、全路径文件浏览器</span></h2>
+      <div class="flex-row">
+        <input id="dirInput" type="text" value="/system/framework" style="flex:1;font-family:Consolas,monospace;" />
+        <button onclick="browseDir()">浏览</button>
+        <button class="sec" onclick="browseParent()">上级</button>
+      </div>
+      <div class="btn-row">
+        <button class="small-btn sec" onclick="browseDir('/system/framework')">/system/framework</button>
+        <button class="small-btn sec" onclick="browseDir('/system/etc/init')">/system/etc/init</button>
+        <button class="small-btn sec" onclick="browseDir('/vendor/etc/init')">/vendor/etc/init</button>
+        <button class="small-btn sec" onclick="browseDir('/system/priv-app')">/system/priv-app</button>
+        <button class="small-btn sec" onclick="browseDir('/system/app')">/system/app</button>
+        <button class="small-btn sec" onclick="browseDir('/sdcard')">/sdcard</button>
+      </div>
+      <div style="max-height:320px;overflow:auto;">
+        <table>
+          <thead><tr><th>名称</th><th>大小</th><th>操作</th></tr></thead>
+          <tbody id="dirBody"><tr><td colspan="3" class="sub">连接后可浏览</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const historyList = [];
+let historyIdx = -1;
+let lastAudit = null;
+let currentParent = "/";
+
+function getPin() {
+  return (document.getElementById("pinInput").value || "").trim();
+}
+
+function showNotice(msg, isErr) {
+  const el = document.getElementById("authNotice");
+  el.style.display = msg ? "block" : "none";
+  el.className = isErr ? "alert" : "tip";
+  el.textContent = msg;
+}
+
+function fmtSize(n) {
+  if (!n || n <= 0) return "-";
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+  return (n / 1048576).toFixed(2) + " MB";
+}
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+async function apiFetch(url, opts = {}) {
+  const pin = getPin();
+  const headers = Object.assign({ "X-TV-Pin": pin }, opts.headers || {});
+  const res = await fetch(url, Object.assign({}, opts, { headers }));
+  if (res.status === 401) {
+    showNotice("PIN 校验失败：请输入电视屏幕上显示的 4 位 PIN 码。", true);
+    throw new Error("PIN invalid");
+  }
+  showNotice("", false);
+  return res;
+}
+
+function savePinAndLoad() {
+  const p = getPin();
+  if (p) localStorage.setItem("tv_devmode_pin", p);
+  loadAudit();
+  browseDir(document.getElementById("dirInput").value || "/system/framework");
+}
+
+async function loadAudit() {
+  try {
+    const res = await apiFetch("/api/audit");
+    const d = await res.json();
+    lastAudit = d;
+
+    const warn = document.getElementById("sysUiWarning");
+    if (!d.systemUiInstalled) {
+      warn.style.display = "block";
+      warn.innerHTML = "<b>检测到本机缺失 com.android.systemui！</b>（与 V2EX #92/#102 反馈的 2025 款长虹特征一致）：即使 <code>adbb</code> 打开了 5555 端口，无线 ADB 也会因为没有授权弹窗而一直显示 <code>unauthorized</code>。建议先点击右上角「一键打包样本 .zip」拖出 <code>services.jar</code>，再评估 <code>ChSystemService</code> 免 Root 换桌面或固件服务审计。";
+    } else {
+      warn.style.display = "none";
+    }
+
+    const kv = [
+      ["机型 / 厂商", `${esc(d.manufacturer)} ${esc(d.model)} (${esc(d.device)})`],
+      ["Android / API", `Android ${esc(d.androidRelease)} (API ${esc(d.sdkInt)}) | ABI: ${esc(d.cpuAbi)}`],
+      ["芯片 / 补丁", `${esc(d.boardPlatform || d.hardware)} | 安全补丁: ${esc(d.securityPatch || "未知")}`],
+      ["内核 / SELinux", `${esc(d.kernel)} | SELinux: ${esc(d.selinux || "未知")}`],
+      ["当前 Shell 身份", esc(d.id)],
+      ["SystemUI 状态", d.systemUiInstalled ? '<span class="badge b-ok">正常存在</span>' : '<span class="badge b-err">已被删除（无线ADB无授权窗）</span>'],
+      ["ADB 服务 / 5555", `adbb=${esc(d.adbbService || "未运行")} | adbd=${esc(d.adbdService || "未运行")} | 5555=${d.port5555Open ? '<span class="badge b-ok">已监听</span>' : '<span class="badge b-warn">未监听</span>'}`],
+      ["ChSystemService", d.chSystemServiceFound ? '<span class="badge b-ok">已发现（支持免Root换桌面思路）</span>' : '<span class="badge b-warn">未检测到</span>'],
+      ["桌面属性", `default_launcher=${esc(d.defaultLauncherProp || "(空)")}<br/>hotel.HomePackageName=${esc(d.hotelLauncherProp || "(空)")}`],
+      ["已安装桌面", (d.installedLaunchers || []).length ? esc(d.installedLaunchers.join(", ")) : "(无)"],
+      ["无障碍 / 开发者", `无障碍=${d.accessibilityEnabled ? "已开启" : "未开启"} | 开发者选项=${d.devModeEnabled ? "已开启" : "未开启"}`]
+    ];
+    document.getElementById("auditKv").innerHTML = kv.map(([k, v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join("");
+
+    // 如果检测到 Emotn UI 等第三方桌面，自动填入下拉建议
+    const third = (d.installedLaunchers || []).find(p => !p.toLowerCase().includes("changhong") && !p.toLowerCase().includes("chlauncher"));
+    if (third) document.getElementById("launcherPkg").value = third;
+
+    const kf = d.keyFiles || [];
+    document.getElementById("keyFilesCount").textContent = `共发现 ${kf.length} 个可读文件`;
+    const body = document.getElementById("keyFilesBody");
+    if (!kf.length) {
+      body.innerHTML = '<tr><td colspan="3" class="sub">未扫描到可读关键文件，可用文件浏览器或 Shell 查看。</td></tr>';
+    } else {
+      body.innerHTML = kf.map(f => {
+        const dl = `/api/download?path=${encodeURIComponent(f.path)}&pin=${encodeURIComponent(getPin())}`;
+        return `<tr>
+          <td class="mono">${esc(f.path)}</td>
+          <td>${fmtSize(f.size)}</td>
+          <td><a href="${dl}" style="color:#38bdf8;text-decoration:none;font-weight:700;">下载</a></td>
+        </tr>`;
+      }).join("");
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function runCmd(cmdOverride) {
+  const input = document.getElementById("cmdInput");
+  const cmd = (cmdOverride !== undefined ? cmdOverride : input.value).trim();
+  if (!cmd) return;
+  if (cmdOverride !== undefined) input.value = cmd;
+  if (!historyList.length || historyList[historyList.length - 1] !== cmd) {
+    historyList.push(cmd);
+  }
+  historyIdx = historyList.length;
+
+  const meta = document.getElementById("execMeta");
+  const out = document.getElementById("termOut");
+  meta.textContent = "执行中...";
+  out.textContent = `$ ${cmd}\n(正在执行...)`;
+  try {
+    const timeoutMs = parseInt(document.getElementById("timeoutSel").value, 10) || 20000;
+    const res = await apiFetch("/api/exec", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cmd, timeoutMs })
+    });
+    const d = await res.json();
+    meta.textContent = `exit=${d.exitCode} | ${d.durationMs}ms${d.timedOut ? " (超时)" : ""}`;
+    out.textContent = `$ ${cmd}\n${d.output || "(无输出)"}`;
+  } catch (e) {
+    meta.textContent = "执行失败";
+    out.textContent = "错误: " + e.message;
+  }
+}
+
+function runPreset(cmd) {
+  runCmd(cmd);
+}
+
+async function startAdbb() {
+  const meta = document.getElementById("execMeta");
+  const out = document.getElementById("termOut");
+  meta.textContent = "正在拉起 adbb...";
+  try {
+    const res = await apiFetch("/api/adbb", { method: "POST" });
+    const d = await res.json();
+    meta.textContent = d.port5555Open ? "5555 端口已开放" : "执行完成";
+    out.textContent = `[结论] ${d.summary}\n\n${d.detail}`;
+    loadAudit();
+  } catch (e) {
+    meta.textContent = "调用失败";
+    out.textContent = "错误: " + e.message;
+  }
+}
+
+async function openTv(target) {
+  try {
+    const res = await apiFetch("/api/open-settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target })
+    });
+    const d = await res.json();
+    document.getElementById("execMeta").textContent = d.ok ? `已在电视端打开: ${target}` : `电视端打不开: ${target}`;
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function fillLauncherCmd(restore) {
+  const prop = document.getElementById("launcherProp").value;
+  const code = document.getElementById("chMethodCode").value || "3";
+  let pkg = (document.getElementById("launcherPkg").value || "").trim();
+  if (restore) {
+    if (lastAudit) {
+      pkg = prop === "persist.sys.default_launcher"
+        ? (lastAudit.defaultLauncherProp || "")
+        : (lastAudit.hotelLauncherProp || "");
+    } else {
+      pkg = "";
+    }
+  }
+  const cmd = `service call ChSystemService ${code} s16 "${prop}" s16 "${pkg}" && getprop ${prop}`;
+  const input = document.getElementById("cmdInput");
+  input.value = cmd;
+  input.focus();
+  document.getElementById("termOut").textContent =
+    `[已生成命令，尚未执行]\n${cmd}\n\n请先确认已从本机 services.jar 核对 IChSystemService 的 transaction code (${code}) 及参数顺序（通常是 s16 key s16 value），确认无误后再点击「执行」。`;
+}
+
+function downloadReport() {
+  window.location.href = `/api/report?pin=${encodeURIComponent(getPin())}`;
+}
+
+function downloadBundle() {
+  window.location.href = `/api/dump-bundle?pin=${encodeURIComponent(getPin())}`;
+}
+
+async function browseDir(pathOverride) {
+  const input = document.getElementById("dirInput");
+  const path = pathOverride !== undefined ? pathOverride : input.value;
+  input.value = path;
+  try {
+    const res = await apiFetch(`/api/files?path=${encodeURIComponent(path)}`);
+    const d = await res.json();
+    currentParent = d.parent || "/";
+    const tbody = document.getElementById("dirBody");
+    const entries = d.entries || [];
+    if (!d.exists) {
+      tbody.innerHTML = '<tr><td colspan="3" class="sub">路径不存在</td></tr>';
+      return;
+    }
+    if (!d.canRead) {
+      tbody.innerHTML = '<tr><td colspan="3" class="sub">无权限读取该目录（SELinux/DAC 限制）</td></tr>';
+      return;
+    }
+    if (!entries.length) {
+      tbody.innerHTML = '<tr><td colspan="3" class="sub">目录为空</td></tr>';
+      return;
+    }
+    tbody.innerHTML = entries.map(e => {
+      if (e.isDir) {
+        return `<tr>
+          <td class="mono"><a href="javascript:void(0)" onclick="browseDir('${esc(e.path).replace(/'/g, "\\'")}')" style="color:#fcd34d;text-decoration:none;">[目录] ${esc(e.name)}/</a></td>
+          <td>-</td>
+          <td><button class="small-btn sec" onclick="browseDir('${esc(e.path).replace(/'/g, "\\'")}')">进入</button></td>
+        </tr>`;
+      }
+      const dl = `/api/download?path=${encodeURIComponent(e.path)}&pin=${encodeURIComponent(getPin())}`;
+      return `<tr>
+        <td class="mono">${esc(e.name)}</td>
+        <td>${fmtSize(e.size)}</td>
+        <td>${e.canRead ? `<a href="${dl}" style="color:#38bdf8;text-decoration:none;font-weight:700;">下载</a>` : '<span class="sub">不可读</span>'}</td>
+      </tr>`;
+    }).join("");
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function browseParent() {
+  browseDir(currentParent || "/");
+}
+
+document.getElementById("cmdInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    runCmd();
+  } else if (e.key === "ArrowUp") {
+    if (historyIdx > 0) {
+      historyIdx--;
+      e.target.value = historyList[historyIdx];
+    }
+  } else if (e.key === "ArrowDown") {
+    if (historyIdx < historyList.length - 1) {
+      historyIdx++;
+      e.target.value = historyList[historyIdx];
+    } else {
+      historyIdx = historyList.length;
+      e.target.value = "";
+    }
+  }
+});
+
+(function init() {
+  const params = new URLSearchParams(window.location.search);
+  const urlPin = params.get("pin");
+  const savedPin = localStorage.getItem("tv_devmode_pin");
+  const initialPin = urlPin || savedPin || "";
+  if (initialPin) {
+    document.getElementById("pinInput").value = initialPin;
+    if (urlPin) localStorage.setItem("tv_devmode_pin", urlPin);
+    loadAudit();
+    browseDir("/system/framework");
+  } else {
+    showNotice("请在右上角输入电视屏幕上显示的 4 位 PIN，然后点击「连接 / 刷新」。", false);
+  }
+})();
+</script>
+</body>
+</html>

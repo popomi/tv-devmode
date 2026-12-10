@@ -1,115 +1,239 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FF111827"
-    android:fillViewport="true">
+    android:background="#FF0B1120"
+    android:orientation="horizontal"
+    android:padding="18dp">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="24dp">
+    <!-- 左侧：遥控器操作菜单 -->
+    <ScrollView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="46"
+        android:fillViewport="true">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
-            android:text="@string/title"
-            android:textColor="#FFF9FAFB"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            android:orientation="vertical"
+            android:paddingRight="10dp">
 
-        <TextView
-            android:id="@+id/state_summary"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="20dp"
-            android:background="@drawable/status_card_bg"
-            android:paddingLeft="16dp"
-            android:paddingTop="8dp"
-            android:paddingRight="16dp"
-            android:paddingBottom="8dp"
-            android:text="@string/state_checking"
-            android:textColor="#FF7DD3FC"
-            android:textSize="15sp" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:text="@string/title"
+                android:textColor="#FFF9FAFB"
+                android:textSize="21sp"
+                android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/btn_open_accessibility"
-            android:layout_width="380dp"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/btn_tv_bg"
-            android:focusable="true"
-            android:minHeight="48dp"
-            android:nextFocusDown="@+id/btn_open_about"
-            android:nextFocusUp="@+id/btn_open_settings"
-            android:paddingLeft="16dp"
-            android:paddingRight="16dp"
-            android:text="@string/btn_accessibility"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFFFF"
-            android:textSize="16sp" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:text="@string/subtitle"
+                android:textColor="#FF94A3B8"
+                android:textSize="13sp" />
 
-        <Button
-            android:id="@+id/btn_open_about"
-            android:layout_width="380dp"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/btn_tv_bg"
-            android:focusable="true"
-            android:minHeight="48dp"
-            android:nextFocusDown="@+id/btn_open_dev"
-            android:nextFocusUp="@+id/btn_open_accessibility"
-            android:paddingLeft="16dp"
-            android:paddingRight="16dp"
-            android:text="@string/btn_open_about"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFFFF"
-            android:textSize="16sp" />
+            <Button
+                android:id="@+id/btn_lan_server"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/btn_tv_bg"
+                android:focusable="true"
+                android:gravity="left|center_vertical"
+                android:minHeight="44dp"
+                android:nextFocusDown="@+id/btn_start_adbb"
+                android:nextFocusUp="@+id/btn_open_settings"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:text="@string/btn_lan_start"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp" />
 
-        <Button
-            android:id="@+id/btn_open_dev"
-            android:layout_width="380dp"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/btn_tv_bg"
-            android:focusable="true"
-            android:minHeight="48dp"
-            android:nextFocusDown="@+id/btn_open_settings"
-            android:nextFocusUp="@+id/btn_open_about"
-            android:paddingLeft="16dp"
-            android:paddingRight="16dp"
-            android:text="@string/btn_open_dev"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFFFF"
-            android:textSize="16sp" />
+            <Button
+                android:id="@+id/btn_start_adbb"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/btn_tv_bg"
+                android:focusable="true"
+                android:gravity="left|center_vertical"
+                android:minHeight="44dp"
+                android:nextFocusDown="@+id/btn_run_audit"
+                android:nextFocusUp="@+id/btn_lan_server"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:text="@string/btn_start_adbb"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp" />
 
-        <Button
-            android:id="@+id/btn_open_settings"
-            android:layout_width="380dp"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="18dp"
-            android:background="@drawable/btn_tv_bg"
-            android:focusable="true"
-            android:minHeight="48dp"
-            android:nextFocusDown="@+id/btn_open_accessibility"
-            android:nextFocusUp="@+id/btn_open_dev"
-            android:paddingLeft="16dp"
-            android:paddingRight="16dp"
-            android:text="@string/btn_open_settings"
-            android:textAllCaps="false"
-            android:textColor="#FFFFFFFF"
-            android:textSize="16sp" />
+            <Button
+                android:id="@+id/btn_run_audit"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/btn_tv_bg"
+                android:focusable="true"
+                android:gravity="left|center_vertical"
+                android:minHeight="44dp"
+                android:nextFocusDown="@+id/btn_open_accessibility"
+                android:nextFocusUp="@+id/btn_start_adbb"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:text="@string/btn_run_audit"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp" />
 
-        <TextView
-            android:id="@+id/status"
-            android:layout_width="wrap_content"
+            <Button
+                android:id="@+id/btn_open_accessibility"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/btn_tv_bg"
+                android:focusable="true"
+                android:gravity="left|center_vertical"
+                android:minHeight="44dp"
+                android:nextFocusDown="@+id/btn_open_about"
+                android:nextFocusUp="@+id/btn_run_audit"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:text="@string/btn_accessibility"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/btn_open_about"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/btn_tv_bg"
+                android:focusable="true"
+                android:gravity="left|center_vertical"
+                android:minHeight="44dp"
+                android:nextFocusDown="@+id/btn_open_dev"
+                android:nextFocusUp="@+id/btn_open_accessibility"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:text="@string/btn_open_about"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/btn_open_dev"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/btn_tv_bg"
+                android:focusable="true"
+                android:gravity="left|center_vertical"
+                android:minHeight="44dp"
+                android:nextFocusDown="@+id/btn_open_settings"
+                android:nextFocusUp="@+id/btn_open_about"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:text="@string/btn_open_dev"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp" />
+
+            <Button
+                android:id="@+id/btn_open_settings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/btn_tv_bg"
+                android:focusable="true"
+                android:gravity="left|center_vertical"
+                android:minHeight="44dp"
+                android:nextFocusDown="@+id/btn_lan_server"
+                android:nextFocusUp="@+id/btn_open_dev"
+                android:paddingLeft="14dp"
+                android:paddingRight="14dp"
+                android:text="@string/btn_open_settings"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- 右侧：局域网地址、系统状态与实时体检日志 -->
+    <ScrollView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginLeft="10dp"
+        android:layout_weight="54"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:text="@string/status_idle"
-            android:textColor="#FFCBD5E1"
-            android:textSize="15sp" />
-    </LinearLayout>
-</ScrollView>
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/status_card_bg"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/lan_card_title"
+                    android:textColor="#FF94A3B8"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/lan_url"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/lan_stopped_hint"
+                    android:textColor="#FF38BDF8"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/lan_pin"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text=""
+                    android:textColor="#FFFCD34D"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/state_summary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/status_card_bg"
+                android:padding="12dp"
+                android:text="@string/state_checking"
+                android:textColor="#FF7DD3FC"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/status_card_bg"
+                android:minHeight="180dp"
+                android:padding="12dp"
+                android:text="@string/status_idle"
+                android:textColor="#FFE2E8F0"
+                android:textSize="13sp"
+                android:typeface="monospace" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

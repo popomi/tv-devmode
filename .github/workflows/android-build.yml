@@ -71,23 +71,25 @@ jobs:
 
       - name: Verify APK signatures (v1 + v2) and Manifest Compatibility
         run: |
+          VERSION_NAME=$(grep -m1 'versionName' app/build.gradle | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "Detected versionName=$VERSION_NAME"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/tv-devmode-v1.0.0-release.apk
-          cp app/build/outputs/apk/debug/app-debug.apk dist/tv-devmode-v1.0.0-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk "dist/tv-devmode-v${VERSION_NAME}-release.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/tv-devmode-v${VERSION_NAME}-debug.apk"
 
           BUILD_TOOLS_DIR=$(ls -1d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
           AAPT2="$BUILD_TOOLS_DIR/aapt2"
           echo "Using build-tools: $BUILD_TOOLS_DIR"
 
-          "$APKSIGNER" verify --verbose --print-certs dist/tv-devmode-v1.0.0-release.apk | tee dist/apksigner_release_verify.txt
-          "$APKSIGNER" verify --verbose --print-certs dist/tv-devmode-v1.0.0-debug.apk | tee dist/apksigner_debug_verify.txt
+          "$APKSIGNER" verify --verbose --print-certs "dist/tv-devmode-v${VERSION_NAME}-release.apk" | tee dist/apksigner_release_verify.txt
+          "$APKSIGNER" verify --verbose --print-certs "dist/tv-devmode-v${VERSION_NAME}-debug.apk" | tee dist/apksigner_debug_verify.txt
 
           grep -q "Verified using v1 scheme (JAR signing): true" dist/apksigner_release_verify.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" dist/apksigner_release_verify.txt
 
           if [ -x "$AAPT2" ]; then
-            "$AAPT2" dump badging dist/tv-devmode-v1.0.0-release.apk | tee dist/aapt2_badging.txt
+            "$AAPT2" dump badging "dist/tv-devmode-v${VERSION_NAME}-release.apk" | tee dist/aapt2_badging.txt
           fi
 
           (cd dist && sha256sum *.apk > SHA256SUMS.txt && ls -lh *.apk && cat SHA256SUMS.txt)
@@ -108,9 +110,11 @@ jobs:
             dist/SHA256SUMS.txt
           name: TV DevMode ${{ github.ref_name }}
           body: |
-            TV 开发者模式助手（Android TV 低版本高兼容版）${{ github.ref_name }}
-            - 最低支持：Android 4.1 (API 16) 至 Android 14+ (API 34)
-            - 签名：RSA-2048 v1 (JAR) + v2 双签名，兼容老式安卓电视/机顶盒与新版 Android TV / Google TV
-            - 功能：遥控器方向键高亮导航、状态自检、无障碍自动查找并连点版本号 7 次开启开发者选项、一键直达开发者选项
+            TV 开发者模式 & 长虹工具箱（Android TV 低版本高兼容版）${{ github.ref_name }}
+            - **兼容性**：最低 Android 4.1 (API 16) 至 Android 14+ (API 34)，零第三方依赖，RSA-2048 v1 (JAR) + v2 双签名。
+            - **局域网 Web 调试台（对应 V2EX #1251745 #30/#66/#92）**：电视开启后在电脑浏览器打开局域网地址 + 4 位 PIN，即可远程执行 Shell、下载全量体检报告、一键流式打包提取 `services.jar` / `odex` / `vdex` / `framework-res.apk` / `init*.rc` / `updater` / 长虹内置 APK。
+            - **一键拉起隐藏 ADB**：执行 `setprop ctl.start adbb`（带 `adbd 5555` 回退），并自动检测 `com.android.systemui` 是否被删（2025 款删 SystemUI 导致无线 ADB `unauthorized` 时直接告警提示）。
+            - **长虹免 Root 换桌面辅助（`ChSystemService`）**：自动探测 `ChSystemService`、`persist.sys.default_launcher`、`persist.sys.hotel.HomePackageName` 与已装第三方桌面（如 `com.oversea.aslauncher`），生成命令前先提醒核对本机 `services.jar` 并内置避坑警告（严禁禁用/卸载 `CHLauncher`）。
+            - **传统通道保留**：无障碍自动滚屏连点版本号 7 次 + 多路设置/关于/开发者选项入口直达。
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
