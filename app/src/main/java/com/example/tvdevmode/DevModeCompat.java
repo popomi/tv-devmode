@@ -22,10 +22,21 @@ final class DevModeCompat {
     static boolean isDevelopmentEnabled(Context context) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
-                return Api17Helper.isDevelopmentEnabled(context);
+                return Api17Helper.getGlobalInt(context, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1;
             }
             return Settings.Secure.getInt(context.getContentResolver(),
                     "development_settings_enabled", 0) == 1;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    static boolean isAdbEnabled(Context context) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+                return Api17Helper.getGlobalInt(context, Settings.Global.ADB_ENABLED, 0) == 1;
+            }
+            return Settings.Secure.getInt(context.getContentResolver(), "adb_enabled", 0) == 1;
         } catch (Exception e) {
             return false;
         }
@@ -78,11 +89,8 @@ final class DevModeCompat {
 
     @TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR1)
     private static final class Api17Helper {
-        static boolean isDevelopmentEnabled(Context context) {
-            return Settings.Global.getInt(
-                    context.getContentResolver(),
-                    Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
-                    0) == 1;
+        static int getGlobalInt(Context context, String key, int defVal) {
+            return Settings.Global.getInt(context.getContentResolver(), key, defVal);
         }
     }
 }

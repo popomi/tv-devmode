@@ -125,9 +125,11 @@ public class MainActivity extends Activity {
     private void refreshStateUi() {
         boolean accOn = DevModeCompat.isAccessibilityServiceEnabled(this, BuildNumberClickService.class);
         boolean devOn = DevModeCompat.isDevelopmentEnabled(this);
+        boolean adbOn = DevModeCompat.isAdbEnabled(this);
         String accText = getString(accOn ? R.string.state_on : R.string.state_off);
         String devText = getString(devOn ? R.string.state_on : R.string.state_off);
-        stateSummary.setText(getString(R.string.state_summary_fmt, accText, devText));
+        String adbText = getString(adbOn ? R.string.state_on : R.string.state_off);
+        stateSummary.setText(getString(R.string.state_summary_fmt, accText, devText, adbText));
     }
 
     private void refreshLanUi() {

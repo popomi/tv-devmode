@@ -86,15 +86,15 @@
       </div>
       <div class="btn-row">
         <button class="sec" onclick="runPreset('service list | grep -iE \"ch|changhong|system|adb|update\"')">查长虹/系统服务</button>
-        <button class="sec" onclick="runPreset('grep -rnE \"service |adbb|adbd|updater|changhong|ChSystem\" /init*.rc /etc/init /system/etc/init /vendor/etc/init 2>/dev/null | head -n 150')">扫 init*.rc 提权/服务线索</button>
+        <button class="sec" onclick="runPreset('grep -rnE \"service |adbb|adbd|updater|changhong|ChSystem\" /init*.rc /etc/init /system/etc/init /vendor/etc/init 2>/dev/null')">扫 init*.rc 线索</button>
         <button class="sec" onclick="runPreset('ls -la /system/bin/*update* /vendor/bin/*update* /system/bin/adbb /vendor/bin/adbb 2>/dev/null')">查 updater / adbb 二进制</button>
         <button class="sec" onclick="runPreset('getprop | grep -iE \"launcher|hotel|adb|changhong|security_patch|board\"')">查关键属性 getprop</button>
       </div>
       <div class="btn-row">
-        <button class="sec" onclick="openTv('accessibility')">电视打开无障碍</button>
-        <button class="sec" onclick="openTv('about')">电视打开关于设备</button>
-        <button class="sec" onclick="openTv('dev')">电视打开开发者选项</button>
-        <button class="sec" onclick="openTv('settings')">电视打开原生设置</button>
+        <button class="ok" onclick="openTv('settings')">电视弹原生设置 (AOSP)</button>
+        <button class="ok" onclick="openTv('about')">电视弹关于设备</button>
+        <button class="ok" onclick="openTv('dev')">电视弹开发者选项</button>
+        <button class="sec" onclick="openTv('accessibility')">电视弹无障碍设置</button>
       </div>
       <hr style="border:0;border-top:1px solid #1e293b;margin:12px 0;" />
       <h2 style="margin-bottom:8px;"><span>三、长虹免 Root 换桌面助手（ChSystemService）</span></h2>
@@ -249,7 +249,7 @@ async function loadAudit() {
       ["ChSystemService", d.chSystemServiceFound ? '<span class="badge b-ok">已发现（支持免Root换桌面思路）</span>' : '<span class="badge b-warn">未检测到</span>'],
       ["桌面属性", `default_launcher=${esc(d.defaultLauncherProp || "(空)")}<br/>hotel.HomePackageName=${esc(d.hotelLauncherProp || "(空)")}`],
       ["已安装桌面", (d.installedLaunchers || []).length ? esc(d.installedLaunchers.join(", ")) : "(无)"],
-      ["无障碍 / 开发者", `无障碍=${d.accessibilityEnabled ? "已开启" : "未开启"} | 开发者选项=${d.devModeEnabled ? "已开启" : "未开启"}`]
+      ["无障碍 / 开发者 / USB调试", `无障碍=${d.accessibilityEnabled ? "已开启" : "未开启"} | 开发者=${d.devModeEnabled ? "已开启" : "未开启"} | USB调试(adb_enabled)=${d.adbEnabled ? '<span class="badge b-ok">已开启</span>' : '<span class="badge b-warn">未开启</span>'}`]
     ];
     document.getElementById("auditKv").innerHTML = kv.map(([k, v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join("");
 
@@ -318,7 +318,7 @@ async function startAdbb() {
   try {
     const res = await apiFetch("/api/adbb", { method: "POST" });
     const d = await res.json();
-    meta.textContent = d.port5555Open ? "5555 端口已开放" : "执行完成";
+    meta.textContent = d.port5555Open ? "5555 端口已真实 LISTEN" : (d.setpropAllowed ? "命令已执行（5555 未监听）" : "权限不足（ADB 未启动）");
     out.textContent = `[结论] ${d.summary}\n\n${d.detail}`;
     loadAudit();
   } catch (e) {
@@ -335,7 +335,7 @@ async function openTv(target) {
       body: JSON.stringify({ target })
     });
     const d = await res.json();
-    document.getElementById("execMeta").textContent = d.ok ? `已在电视端打开: ${target}` : `电视端打不开: ${target}`;
+    document.getElementById("execMeta").textContent = d.ok ? `已在电视端打开: ${d.component || target}` : `电视端打不开: ${target}`;
   } catch (e) {
     console.error(e);
   }

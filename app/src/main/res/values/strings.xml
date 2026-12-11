@@ -16,7 +16,7 @@
     <string name="lan_pin_fmt">4 位访问 PIN：%1$s（开启期间自动保持亮屏）</string>
     <string name="lan_start_failed">局域网服务启动失败，请检查电视网络连接</string>
     <string name="state_checking">正在检测无障碍与开发者模式状态...</string>
-    <string name="state_summary_fmt">无障碍服务：%1$s  |  开发者选项：%2$s</string>
+    <string name="state_summary_fmt">无障碍：%1$s  |  开发者：%2$s  |  USB调试：%3$s</string>
     <string name="state_on">已开启</string>
     <string name="state_off">未开启</string>
     <string name="status_idle">推荐步骤：\n1) 开启「局域网调试台」，用电脑浏览器拖出 services.jar 与体检报告；\n2) 点「一键拉起隐藏 ADB」测试 adbb 与 SystemUI 状态；\n3) 传统机型可先开无障碍再进关于设备自动连点版本号。\n\n[避坑] 长虹机型切勿禁用/卸载自带 CHLauncher（绑定 HDMI 信源与音画设置）。</string>

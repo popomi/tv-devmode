@@ -275,6 +275,7 @@ final class LanToolServer {
             resp.put("detail", r.detail);
             resp.put("port5555Open", r.port5555Open);
             resp.put("systemUiPresent", r.systemUiPresent);
+            resp.put("setpropAllowed", r.setpropAllowed);
             sendJson(out, 200, resp.toString());
         } catch (Exception e) {
             sendJson(out, 500, "{\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}");
@@ -285,11 +286,11 @@ final class LanToolServer {
         try {
             JSONObject req = new JSONObject(new String(bodyBytes, TvDiagnostics.UTF8));
             final String target = req.optString("target", "settings");
-            final boolean[] okHolder = new boolean[]{false};
+            final String[] openedHolder = new String[]{null};
             final Object lock = new Object();
             mainHandler.post(() -> {
                 synchronized (lock) {
-                    okHolder[0] = TvNavigator.openScreen(appContext, target);
+                    openedHolder[0] = TvNavigator.openScreenDetail(appContext, target);
                     lock.notifyAll();
                 }
             });
@@ -300,8 +301,9 @@ final class LanToolServer {
                 }
             }
             JSONObject resp = new JSONObject();
-            resp.put("ok", okHolder[0]);
+            resp.put("ok", openedHolder[0] != null);
             resp.put("target", target);
+            resp.put("component", openedHolder[0] == null ? "" : openedHolder[0]);
             sendJson(out, 200, resp.toString());
         } catch (Exception e) {
             sendJson(out, 400, "{\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}");

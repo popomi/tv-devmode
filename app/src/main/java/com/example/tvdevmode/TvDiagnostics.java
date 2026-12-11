@@ -9,9 +9,12 @@ import android.os.Build;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -132,6 +135,42 @@ final class TvDiagnostics {
         return r.output != null ? r.output.trim() : "";
     }
 
+    static String getKernelVersion() {
+        String procVer = readSmallTextFile("/proc/version");
+        if (!procVer.isEmpty()) {
+            return procVer.trim();
+        }
+        ExecResult r = exec("uname -a 2>/dev/null", 3000L);
+        return r.output != null ? r.output.trim() : "";
+    }
+
+    private static String readSmallTextFile(String path) {
+        File f = new File(path);
+        if (!f.isFile() || !f.canRead()) return "";
+        BufferedReader br = null;
+        try {
+            br = new BufferedReader(new InputStreamReader(new FileInputStream(f), UTF8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            int lines = 0;
+            while ((line = br.readLine()) != null && lines < 64) {
+                if (lines > 0) sb.append('\n');
+                sb.append(line);
+                lines++;
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        } finally {
+            if (br != null) {
+                try {
+                    br.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
     static String shellQuote(String s) {
         if (s == null) return "''";
         return "'" + s.replace("'", "'\"'\"'") + "'";
@@ -216,17 +255,19 @@ final class TvDiagnostics {
         final String detail;
         final boolean port5555Open;
         final boolean systemUiPresent;
+        final boolean setpropAllowed;
 
-        AdbbResult(String summary, String detail, boolean port5555Open, boolean systemUiPresent) {
+        AdbbResult(String summary, String detail, boolean port5555Open, boolean systemUiPresent, boolean setpropAllowed) {
             this.summary = summary;
             this.detail = detail;
             this.port5555Open = port5555Open;
             this.systemUiPresent = systemUiPresent;
+            this.setpropAllowed = setpropAllowed;
         }
     }
 
     /**
-     * 尝试按 V2EX #60/#63/#70/#92 经验拉起长虹隐藏服务 adbb，并自动检测 5555 端口与 SystemUI 状态。
+     * 尝试按 V2EX #60/#63/#70/#92 经验拉起隐藏服务 adbb，并严格核验 TCP 5555 LISTEN 与 SystemUI 状态。
      */
     static AdbbResult tryStartChanghongAdbb(Context context) {
         StringBuilder log = new StringBuilder();
@@ -244,22 +285,26 @@ final class TvDiagnostics {
         String tcpPort = getProp("service.adb.tcp.port");
         String persistPort = getProp("persist.adb.tcp.port");
         boolean portOpen = isPort5555Listening();
+        boolean setpropOk = (r1.exitCode == 0);
 
         if (!portOpen && !"running".equalsIgnoreCase(svcAdbb) && !"running".equalsIgnoreCase(svcAdbd)) {
             ExecResult r2 = exec("setprop service.adb.tcp.port 5555; setprop ctl.start adbd", 5000L);
             log.append("$ fallback: setprop service.adb.tcp.port 5555; setprop ctl.start adbd -> exit=")
                     .append(r2.exitCode).append('\n');
             if (!r2.output.trim().isEmpty()) log.append(r2.output.trim()).append('\n');
+            if (r2.exitCode == 0) setpropOk = true;
             try {
                 Thread.sleep(500L);
             } catch (InterruptedException ignored) {
             }
             svcAdbb = getProp("init.svc.adbb");
             svcAdbd = getProp("init.svc.adbd");
+            tcpPort = getProp("service.adb.tcp.port");
             portOpen = isPort5555Listening();
         }
 
         boolean hasSystemUi = isPackageInstalled(context, "com.android.systemui");
+        boolean adbEnabled = DevModeCompat.isAdbEnabled(context);
         List<String> ips = getLanIpv4Addresses();
         String ipHint = ips.isEmpty() ? "<电视IP>" : ips.get(0);
 
@@ -267,32 +312,116 @@ final class TvDiagnostics {
         log.append("init.svc.adbd = ").append(svcAdbd.isEmpty() ? "(空)" : svcAdbd).append('\n');
         log.append("service.adb.tcp.port = ").append(tcpPort.isEmpty() ? "(空)" : tcpPort)
                 .append(" | persist.adb.tcp.port = ").append(persistPort.isEmpty() ? "(空)" : persistPort).append('\n');
-        log.append("TCP 5555 监听 = ").append(portOpen ? "已开放" : "未检测到").append('\n');
+        log.append("Settings.adb_enabled = ").append(adbEnabled ? "1 (已开启)" : "0 (未开启)").append('\n');
+        log.append("TCP 5555 LISTEN = ").append(portOpen ? "已监听" : "未监听").append('\n');
         log.append("com.android.systemui = ").append(hasSystemUi ? "存在" : "缺失（已被厂商删除！）").append('\n');
 
+        boolean svcRunning = "running".equalsIgnoreCase(svcAdbb) || "running".equalsIgnoreCase(svcAdbd);
         String summary;
-        if (portOpen || "running".equalsIgnoreCase(svcAdbb) || "running".equalsIgnoreCase(svcAdbd)) {
+        if (portOpen || svcRunning) {
             if (!hasSystemUi) {
-                summary = "ADB 服务已启动，但检测到缺少 SystemUI！无线连接可能卡在 unauthorized，建议改走局域网拉取 services.jar / ChSystemService 免 Root 换桌面。";
+                summary = "ADB 服务已启动，但检测到缺少 SystemUI！无线连接可能卡在 unauthorized。";
                 log.append("\n[提示] 电脑可先尝试: adb connect ").append(ipHint).append(":5555\n");
-                log.append("[警告] 若一直显示 unauthorized，属 2025 款等删 SystemUI 固件特征（无授权弹窗），请优先使用 Web 端打包 services.jar 或检测 ChSystemService。\n");
+            } else if (portOpen) {
+                summary = "ADB 5555 监听已就绪！电脑执行：adb connect " + ipHint + ":5555";
+                log.append("\n[下一步] 电脑执行:\n  adb connect ").append(ipHint).append(":5555\n");
             } else {
-                summary = "ADB 服务已拉起！电脑执行：adb connect " + ipHint + ":5555";
-                log.append("\n[下一步] 电脑执行:\n  adb connect ").append(ipHint).append(":5555\n  adb root\n  adb shell\n");
+                summary = "ADB 服务运行中（当前未监听 TCP 5555，可能仅处于 USB 调试模式）。";
             }
         } else {
-            summary = "未能通过普通权限拉起 adbb/adbd（可能被 SELinux/固件拦截）。建议用局域网 Web 端拖出 services.jar / init.rc / updater 审计。";
+            summary = "普通 App 权限无权执行 setprop ctl.start（SELinux 拦截），ADB 未启动。请点「打开原生设置 / 关于设备 / 开发者选项」在系统内手动打开 USB 调试或网络调试。";
         }
-        return new AdbbResult(summary, log.toString(), portOpen, hasSystemUi);
+        return new AdbbResult(summary, log.toString(), portOpen, hasSystemUi, setpropOk);
     }
 
+    /**
+     * 严格检测本机是否有处于 LISTEN 状态的 TCP 5555 (0x15B3) 端口。
+     * 避免将 TIME_WAIT/SYN_RECV 或 55550~55559 临时端口误判为 5555 监听。
+     */
     static boolean isPort5555Listening() {
-        ExecResult r = exec("cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | grep -i ':15B3 '", 3000L);
-        if (r.output != null && r.output.toUpperCase(Locale.ROOT).contains(":15B3 ")) {
-            return true;
+        Boolean procResult = checkProcNetTcpListen(5555);
+        if (procResult != null) {
+            return procResult;
         }
-        ExecResult r2 = exec("(ss -tln 2>/dev/null || netstat -tln 2>/dev/null) | grep ':5555'", 3000L);
-        return r2.output != null && r2.output.contains("5555");
+        // Fallback: 仅在 /proc/net/tcp 不可读（如高版本 SELinux）时解析 ss/netstat
+        ExecResult r = exec("ss -tln 2>/dev/null || netstat -tln 2>/dev/null || netstat 2>/dev/null", 3000L);
+        if (r.output == null || r.output.isEmpty()) return false;
+        String[] lines = r.output.split("\n");
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (!trimmed.contains("LISTEN")) continue;
+            String[] cols = trimmed.split("\\s+");
+            for (String col : cols) {
+                // 严格匹配本地地址端口为 :5555（排除 :55550 等前缀匹配）
+                if (col.endsWith(":5555") && (col.contains(".") || col.contains("::") || col.startsWith("*:") || col.startsWith("0.0.0.0:"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 读取 /proc/net/tcp 与 /proc/net/tcp6，检查 local_address 端口是否匹配且状态为 0A (TCP_LISTEN)。
+     * 返回 null 表示两个文件均不可读。
+     */
+    private static Boolean checkProcNetTcpListen(int port) {
+        String hexPort = String.format(Locale.US, ":%04X", port);
+        String[] paths = new String[]{"/proc/net/tcp", "/proc/net/tcp6"};
+        boolean anyRead = false;
+        for (String path : paths) {
+            File f = new File(path);
+            if (!f.isFile() || !f.canRead()) continue;
+            BufferedReader br = null;
+            try {
+                br = new BufferedReader(new InputStreamReader(new FileInputStream(f), UTF8));
+                anyRead = true;
+                String line;
+                boolean first = true;
+                while ((line = br.readLine()) != null) {
+                    if (first) {
+                        first = false;
+                        continue;
+                    }
+                    String trimmed = line.trim();
+                    if (trimmed.isEmpty()) continue;
+                    String[] cols = trimmed.split("\\s+");
+                    // sl local_address rem_address st ...
+                    if (cols.length >= 4) {
+                        String localAddr = cols[1].toUpperCase(Locale.US);
+                        String state = cols[3].toUpperCase(Locale.US);
+                        if ("0A".equals(state) && localAddr.endsWith(hexPort)) {
+                            return Boolean.TRUE;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (br != null) {
+                    try {
+                        br.close();
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }
+        return anyRead ? Boolean.FALSE : null;
+    }
+
+    static String listListeningTcpSummary() {
+        ExecResult r = exec("ss -tln 2>/dev/null || netstat -tln 2>/dev/null || netstat 2>/dev/null", 4000L);
+        if (r.output == null || r.output.trim().isEmpty()) return "(unavailable)";
+        StringBuilder sb = new StringBuilder();
+        String[] lines = r.output.split("\n");
+        int count = 0;
+        for (String line : lines) {
+            if (line.contains("Proto") || line.contains("State") || line.contains("LISTEN")) {
+                sb.append(line).append('\n');
+                count++;
+                if (count >= 120) break;
+            }
+        }
+        return sb.length() == 0 ? "(no LISTEN sockets found)" : sb.toString().trim();
     }
 
     static boolean hasChSystemService() {
@@ -347,7 +476,6 @@ final class TvDiagnostics {
             }
         }
 
-        // 从 pm list packages -f 提取长虹、桌面、设置、升级、SystemUI 相关 APK
         ExecResult pm = exec("pm list packages -f 2>/dev/null", 6000L);
         if (pm.output != null) {
             String[] lines = pm.output.split("\n");
@@ -386,11 +514,12 @@ final class TvDiagnostics {
             obj.put("boardPlatform", getProp("ro.board.platform"));
             obj.put("securityPatch", getProp("ro.build.version.security_patch"));
             obj.put("cpuAbi", getProp("ro.product.cpu.abi"));
-            obj.put("kernel", exec("uname -a", 3000L).output.trim());
+            obj.put("kernel", getKernelVersion());
             obj.put("id", exec("id", 3000L).output.trim());
             obj.put("selinux", exec("getenforce 2>/dev/null", 3000L).output.trim());
 
             obj.put("devModeEnabled", DevModeCompat.isDevelopmentEnabled(context));
+            obj.put("adbEnabled", DevModeCompat.isAdbEnabled(context));
             obj.put("accessibilityEnabled", DevModeCompat.isAccessibilityServiceEnabled(context, BuildNumberClickService.class));
             obj.put("systemUiInstalled", isPackageInstalled(context, "com.android.systemui"));
             obj.put("adbbService", getProp("init.svc.adbb"));
@@ -428,16 +557,15 @@ final class TvDiagnostics {
         return obj;
     }
 
-    /**
-     * 供 TV 界面显示的精简体检摘要。
-     */
     static String buildShortTvAuditText(Context context) {
         String platform = getProp("ro.board.platform");
         String patch = getProp("ro.build.version.security_patch");
         boolean hasSysUi = isPackageInstalled(context, "com.android.systemui");
         boolean hasChSvc = hasChSystemService();
         boolean port5555 = isPort5555Listening();
+        boolean adbOn = DevModeCompat.isAdbEnabled(context);
         String adbb = getProp("init.svc.adbb");
+        String adbd = getProp("init.svc.adbd");
         String defLauncher = getProp("persist.sys.default_launcher");
         String hotelLauncher = getProp("persist.sys.hotel.HomePackageName");
         List<String> launchers = listInstalledLaunchers(context);
@@ -449,19 +577,18 @@ final class TvDiagnostics {
         sb.append("方案/补丁：").append(platform.isEmpty() ? Build.HARDWARE : platform)
                 .append(" | 补丁 ").append(patch.isEmpty() ? "未知" : patch).append('\n');
         sb.append("SystemUI：").append(hasSysUi ? "正常存在" : "已删除（无线ADB可能卡unauthorized）").append('\n');
-        sb.append("隐藏ADB：adbb=").append(adbb.isEmpty() ? "未运行" : adbb)
-                .append(" | 5555端口=").append(port5555 ? "已开放" : "关闭").append('\n');
-        sb.append("ChSystemService：").append(hasChSvc ? "已发现（可用免Root换桌面思路）" : "未检测到").append('\n');
+        sb.append("ADB状态：USB调试=").append(adbOn ? "已开启" : "未开启")
+                .append(" | adbb=").append(adbb.isEmpty() ? "无" : adbb)
+                .append(" | adbd=").append(adbd.isEmpty() ? "未知" : adbd)
+                .append(" | 5555=").append(port5555 ? "LISTEN" : "未监听").append('\n');
+        sb.append("ChSystemService：").append(hasChSvc ? "已发现" : "未检测到").append('\n');
         sb.append("默认桌面属性：default=").append(defLauncher.isEmpty() ? "(空)" : defLauncher)
                 .append(" | hotel=").append(hotelLauncher.isEmpty() ? "(空)" : hotelLauncher).append('\n');
         sb.append("已装桌面：").append(launchers.isEmpty() ? "(无)" : join(launchers, ", ")).append('\n');
-        sb.append("避坑提醒：切勿卸载或强禁 CHLauncher（绑定HDMI信源/音画设置）！");
+        sb.append("避坑提醒：切勿卸载或强禁自带桌面（绑定HDMI信源/音画设置）！");
         return sb.toString();
     }
 
-    /**
-     * 生成完整文本体检报告，可直接下载交给 AI 深度审计。
-     */
     static String buildFullAuditReport(Context context) {
         StringBuilder sb = new StringBuilder();
         sb.append("=== TV DevMode Full System Audit Report ===\n");
@@ -472,30 +599,44 @@ final class TvDiagnostics {
         sb.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
         sb.append("Fingerprint: ").append(Build.FINGERPRINT).append('\n');
         sb.append("DevMode Enabled: ").append(DevModeCompat.isDevelopmentEnabled(context)).append('\n');
+        sb.append("ADB Enabled: ").append(DevModeCompat.isAdbEnabled(context)).append('\n');
         sb.append("SystemUI Installed: ").append(isPackageInstalled(context, "com.android.systemui")).append('\n');
         sb.append("ChSystemService Found: ").append(hasChSystemService()).append('\n');
         sb.append("Port 5555 Listening: ").append(isPort5555Listening()).append('\n');
         sb.append("Installed Launchers: ").append(join(listInstalledLaunchers(context), ", ")).append("\n\n");
 
-        appendCmd(sb, "uname -a", "uname -a");
-        appendCmd(sb, "id & selinux", "id; getenforce 2>/dev/null");
+        sb.append("--- Kernel (/proc/version) ---\n").append(getKernelVersion()).append("\n\n");
+        appendCmd(sb, "id & selinux", "id; getenforce 2>/dev/null", 50);
         appendCmd(sb, "Key Changhong / ADB / Launcher Props",
-                "getprop | grep -iE 'adb|launcher|hotel|changhong|board|platform|security_patch|ro\\.build\\.display|ro\\.product\\.'");
-        appendCmd(sb, "service list", "service list 2>&1");
-        appendCmd(sb, "Listening TCP sockets", "ss -tlnp 2>/dev/null || netstat -tln 2>/dev/null || cat /proc/net/tcp /proc/net/tcp6 2>/dev/null");
-        appendCmd(sb, "/system/framework listing", "ls -la /system/framework /system/framework/oat/* /system/framework/arm* 2>/dev/null");
-        appendCmd(sb, "Init rc clues (adbb/updater/root/ch)",
-                "grep -rnE 'service |adbb|adbd|updater|changhong|ChSystem' /init*.rc /etc/init /system/etc/init /vendor/etc/init 2>/dev/null | head -n 200");
-        appendCmd(sb, "Updater binaries", "ls -la /system/bin/*update* /vendor/bin/*update* /system/bin/adbb /vendor/bin/adbb 2>/dev/null");
-        appendCmd(sb, "pm list packages -f", "pm list packages -f 2>/dev/null");
-        appendCmd(sb, "All getprop", "getprop 2>/dev/null");
+                "getprop | grep -iE 'adb|launcher|hotel|changhong|board|platform|security_patch|ro\\.build\\.display|ro\\.product\\.'", 200);
+        appendCmd(sb, "service list", "service list 2>&1", 250);
+        sb.append("--- Listening TCP sockets (LISTEN only) ---\n").append(listListeningTcpSummary()).append("\n\n");
+        appendCmd(sb, "/system/framework listing", "ls -la /system/framework /system/framework/oat/* /system/framework/arm* 2>/dev/null", 250);
+        appendCmd(sb, "Init rc clues (adbb/adbd/updater/ch)",
+                "grep -rnE 'service |adbb|adbd|updater|changhong|ChSystem' /init*.rc /etc/init /system/etc/init /vendor/etc/init 2>/dev/null", 200);
+        appendCmd(sb, "Updater binaries", "ls -la /system/bin/*update* /vendor/bin/*update* /system/bin/adbb /vendor/bin/adbb 2>/dev/null", 100);
+        appendCmd(sb, "pm list packages -f", "pm list packages -f 2>/dev/null", 400);
+        appendCmd(sb, "All getprop", "getprop 2>/dev/null", 1500);
         return sb.toString();
     }
 
-    private static void appendCmd(StringBuilder sb, String title, String cmd) {
+    private static void appendCmd(StringBuilder sb, String title, String cmd, int maxLines) {
         sb.append("--- ").append(title).append(" ---\n");
         ExecResult r = exec(cmd, 8000L);
-        sb.append(r.output == null ? "" : r.output.trim()).append("\n\n");
+        String out = r.output == null ? "" : r.output.trim();
+        if (maxLines > 0 && !out.isEmpty()) {
+            String[] lines = out.split("\n");
+            if (lines.length > maxLines) {
+                StringBuilder clipped = new StringBuilder();
+                for (int i = 0; i < maxLines; i++) {
+                    if (i > 0) clipped.append('\n');
+                    clipped.append(lines[i]);
+                }
+                clipped.append("\n...[clipped to ").append(maxLines).append(" lines]");
+                out = clipped.toString();
+            }
+        }
+        sb.append(out).append("\n\n");
     }
 
     private static String join(List<String> items, String sep) {
