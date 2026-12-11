@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
                 boolean ok = server.start(getApplicationContext());
                 refreshLanUi();
                 if (ok) {
-                    status.setText("局域网调试台已启动！\n请在同一局域网电脑浏览器打开上方地址，输入 4 位 PIN 即可远程执行命令或一键打包导出 services.jar / framework-res.apk。");
+                    status.setText("局域网调试台已启动！\n请在同一局域网电脑浏览器直接打开上方地址即可使用（无需 PIN）。");
                 } else {
                     status.setText(R.string.lan_start_failed);
                 }
@@ -140,7 +140,6 @@ public class MainActivity extends Activity {
             btnLanServer.setBackgroundResource(R.drawable.btn_tv_active_bg);
             List<String> ips = TvDiagnostics.getLanIpv4Addresses();
             int port = server.getPort();
-            String pin = server.getPin();
             if (ips.isEmpty()) {
                 lanUrlView.setText("已监听端口 :" + port + "（未检测到局域网 IPv4）");
             } else {
@@ -151,7 +150,7 @@ public class MainActivity extends Activity {
                 }
                 lanUrlView.setText(sb.toString());
             }
-            lanPinView.setText(getString(R.string.lan_pin_fmt, pin));
+            lanPinView.setText(R.string.lan_running_tip);
         } else {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             btnLanServer.setText(R.string.btn_lan_start);

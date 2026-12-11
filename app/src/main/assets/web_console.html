@@ -56,9 +56,7 @@
       <div class="sub">融合长虹 / Android TV 实战经验（远程 Shell、adbb 探测、ChSystemService 换桌面辅助、services.jar / framework-res.apk 一键提取）</div>
     </div>
     <div class="pin-box">
-      <label for="pinInput" class="sub">电视 PIN：</label>
-      <input id="pinInput" type="text" maxlength="8" placeholder="4位PIN" style="width:96px;text-align:center;font-weight:700;" />
-      <button onclick="savePinAndLoad()">连接 / 刷新</button>
+      <button onclick="refreshAll()">刷新数据</button>
     </div>
   </header>
 
@@ -75,7 +73,7 @@
         </span>
       </h2>
       <div id="sysUiWarning" class="alert" style="display:none;"></div>
-      <div id="auditKv" class="kv"><div class="k">状态</div><div class="v">请输入电视屏幕上的 4 位 PIN 点击连接</div></div>
+      <div id="auditKv" class="kv"><div class="k">状态</div><div class="v">正在加载本机信息...</div></div>
     </div>
 
     <div class="card">
@@ -181,10 +179,6 @@ let historyIdx = -1;
 let lastAudit = null;
 let currentParent = "/";
 
-function getPin() {
-  return (document.getElementById("pinInput").value || "").trim();
-}
-
 function showNotice(msg, isErr) {
   const el = document.getElementById("authNotice");
   el.style.display = msg ? "block" : "none";
@@ -206,20 +200,16 @@ function esc(s) {
 }
 
 async function apiFetch(url, opts = {}) {
-  const pin = getPin();
-  const headers = Object.assign({ "X-TV-Pin": pin }, opts.headers || {});
-  const res = await fetch(url, Object.assign({}, opts, { headers }));
-  if (res.status === 401) {
-    showNotice("PIN 校验失败：请输入电视屏幕上显示的 4 位 PIN 码。", true);
-    throw new Error("PIN invalid");
+  const res = await fetch(url, opts);
+  if (!res.ok) {
+    showNotice("请求失败：HTTP " + res.status, true);
+    throw new Error("HTTP " + res.status);
   }
   showNotice("", false);
   return res;
 }
 
-function savePinAndLoad() {
-  const p = getPin();
-  if (p) localStorage.setItem("tv_devmode_pin", p);
+function refreshAll() {
   loadAudit();
   browseDir(document.getElementById("dirInput").value || "/system/framework");
 }
@@ -264,7 +254,7 @@ async function loadAudit() {
       body.innerHTML = '<tr><td colspan="3" class="sub">未扫描到可读关键文件，可用文件浏览器或 Shell 查看。</td></tr>';
     } else {
       body.innerHTML = kf.map(f => {
-        const dl = `/api/download?path=${encodeURIComponent(f.path)}&pin=${encodeURIComponent(getPin())}`;
+        const dl = `/api/download?path=${encodeURIComponent(f.path)}`;
         return `<tr>
           <td class="mono">${esc(f.path)}</td>
           <td>${fmtSize(f.size)}</td>
@@ -363,11 +353,11 @@ function fillLauncherCmd(restore) {
 }
 
 function downloadReport() {
-  window.location.href = `/api/report?pin=${encodeURIComponent(getPin())}`;
+  window.location.href = "/api/report";
 }
 
 function downloadBundle() {
-  window.location.href = `/api/dump-bundle?pin=${encodeURIComponent(getPin())}`;
+  window.location.href = "/api/dump-bundle";
 }
 
 async function browseDir(pathOverride) {
@@ -400,7 +390,7 @@ async function browseDir(pathOverride) {
           <td><button class="small-btn sec" onclick="browseDir('${esc(e.path).replace(/'/g, "\\'")}')">进入</button></td>
         </tr>`;
       }
-      const dl = `/api/download?path=${encodeURIComponent(e.path)}&pin=${encodeURIComponent(getPin())}`;
+      const dl = `/api/download?path=${encodeURIComponent(e.path)}`;
       return `<tr>
         <td class="mono">${esc(e.name)}</td>
         <td>${fmtSize(e.size)}</td>
@@ -436,18 +426,8 @@ document.getElementById("cmdInput").addEventListener("keydown", (e) => {
 });
 
 (function init() {
-  const params = new URLSearchParams(window.location.search);
-  const urlPin = params.get("pin");
-  const savedPin = localStorage.getItem("tv_devmode_pin");
-  const initialPin = urlPin || savedPin || "";
-  if (initialPin) {
-    document.getElementById("pinInput").value = initialPin;
-    if (urlPin) localStorage.setItem("tv_devmode_pin", urlPin);
-    loadAudit();
-    browseDir("/system/framework");
-  } else {
-    showNotice("请在右上角输入电视屏幕上显示的 4 位 PIN，然后点击「连接 / 刷新」。", false);
-  }
+  loadAudit();
+  browseDir("/system/framework");
 })();
 </script>
 </body>

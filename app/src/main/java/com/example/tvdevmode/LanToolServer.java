@@ -18,7 +18,6 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
-import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -46,7 +45,6 @@ final class LanToolServer {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private volatile boolean running = false;
     private volatile int boundPort = DEFAULT_PORT;
-    private volatile String pin = "";
     private volatile Context appContext;
     private ServerSocket serverSocket;
     private Thread acceptThread;
@@ -62,7 +60,6 @@ final class LanToolServer {
     synchronized boolean start(Context context) {
         if (running) return true;
         this.appContext = context.getApplicationContext();
-        this.pin = generatePin();
 
         ServerSocket ss = null;
         int chosenPort = DEFAULT_PORT;
@@ -132,15 +129,6 @@ final class LanToolServer {
         return boundPort;
     }
 
-    String getPin() {
-        return pin;
-    }
-
-    private String generatePin() {
-        int val = new SecureRandom().nextInt(9000) + 1000;
-        return String.valueOf(val);
-    }
-
     private void handleClient(Socket socket) {
         try {
             InputStream rawIn = new BufferedInputStream(socket.getInputStream(), 8192);
@@ -204,16 +192,6 @@ final class LanToolServer {
 
             if ("GET".equals(method) && ("/".equals(path) || "/index.html".equals(path))) {
                 serveAssetHtml(out);
-                return;
-            }
-
-            // 除首页 HTML 外，所有 /api/* 均校验 4 位 PIN
-            String reqPin = headers.get("x-tv-pin");
-            if (reqPin == null || reqPin.isEmpty()) {
-                reqPin = query.get("pin");
-            }
-            if (reqPin == null || !reqPin.trim().equals(pin)) {
-                sendJson(out, 401, "{\"error\":\"invalid_pin\",\"message\":\"PIN 错误或未填写，请查看电视屏幕上的 4 位 PIN\"}");
                 return;
             }
 
@@ -491,7 +469,7 @@ final class LanToolServer {
         String resp = "HTTP/1.1 204 No Content\r\n"
                 + "Access-Control-Allow-Origin: *\r\n"
                 + "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-                + "Access-Control-Allow-Headers: Content-Type, X-TV-Pin\r\n"
+                + "Access-Control-Allow-Headers: Content-Type\r\n"
                 + "Connection: close\r\n\r\n";
         out.write(resp.getBytes(TvDiagnostics.UTF8));
         out.flush();

@@ -13,7 +13,7 @@
     <string name="btn_open_settings">7. 打开系统设置（原生入口）</string>
     <string name="lan_card_title">电脑端局域网调试台（支持远程命令 &amp; 打包导出 services.jar / framework-res.apk）</string>
     <string name="lan_stopped_hint">未启动（按左侧第 1 项开启）</string>
-    <string name="lan_pin_fmt">4 位访问 PIN：%1$s（开启期间自动保持亮屏）</string>
+    <string name="lan_running_tip">电脑浏览器直接打开上方地址即可进入（无需 PIN，开启期间自动保持亮屏）</string>
     <string name="lan_start_failed">局域网服务启动失败，请检查电视网络连接</string>
     <string name="state_checking">正在检测无障碍与开发者模式状态...</string>
     <string name="state_summary_fmt">无障碍：%1$s  |  开发者：%2$s  |  USB调试：%3$s</string>

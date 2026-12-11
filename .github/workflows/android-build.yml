@@ -112,7 +112,7 @@ jobs:
           body: |
             TV 开发者模式 & 长虹工具箱（Android TV 低版本高兼容版）${{ github.ref_name }}
             - **兼容性**：最低 Android 4.1 (API 16) 至 Android 14+ (API 34)，零第三方依赖，RSA-2048 v1 (JAR) + v2 双签名。
-            - **局域网 Web 调试台（对应 V2EX #1251745 #30/#66/#92）**：电视开启后在电脑浏览器打开局域网地址 + 4 位 PIN，即可远程执行 Shell、下载全量体检报告、一键流式打包提取 `services.jar` / `odex` / `vdex` / `framework-res.apk` / `init*.rc` / `updater` / 长虹内置 APK。
+            - **局域网 Web 调试台（免 PIN 直连，对应 V2EX #1251745 #30/#66/#92）**：电视开启后在电脑浏览器直接打开局域网地址即可进入，支持远程执行 Shell、下载全量体检报告、一键流式打包提取 `services.jar` / `odex` / `vdex` / `framework-res.apk` / `init*.rc` / `updater` / 长虹内置 APK。
             - **一键拉起隐藏 ADB**：执行 `setprop ctl.start adbb`（带 `adbd 5555` 回退），并自动检测 `com.android.systemui` 是否被删（2025 款删 SystemUI 导致无线 ADB `unauthorized` 时直接告警提示）。
             - **长虹免 Root 换桌面辅助（`ChSystemService`）**：自动探测 `ChSystemService`、`persist.sys.default_launcher`、`persist.sys.hotel.HomePackageName` 与已装第三方桌面（如 `com.oversea.aslauncher`），生成命令前先提醒核对本机 `services.jar` 并内置避坑警告（严禁禁用/卸载 `CHLauncher`）。
             - **传统通道保留**：无障碍自动滚屏连点版本号 7 次 + 多路设置/关于/开发者选项入口直达。
